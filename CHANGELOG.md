@@ -5,6 +5,7 @@
 - Releases publish to npm automatically when a version bump merges into main (npm trusted publishing).
 - `npm version patch|minor|major` keeps package.json and both plugin manifests in step.
 - CI: CodeQL steps pinned to one version; label-triggered auto-merge removed.
+- README: this version supports Claude Code only; other AI coding agents are in progress.
 
 ## 1.1.0 (2026-12-07)
 

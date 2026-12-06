@@ -9,6 +9,8 @@ Recall watches what Claude does in a session (the prompts and tool calls). At th
 
 Everything lives in one local SQLite file. There are no background services to keep alive and no vector server, and the core has zero npm dependencies.
 
+> **Supported agents:** this first version works with **Claude Code** only. Support for other AI coding agents is in progress.
+
 ## What's in the box
 
 | Part | What it does |
