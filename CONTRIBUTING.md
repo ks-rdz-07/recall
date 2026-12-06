@@ -75,4 +75,4 @@ Participation is governed by `CODE_OF_CONDUCT.md`. Report security problems priv
   cargo-audit, gitleaks, the ClamAV and binary check, and CodeQL. Pull requests may not add executables or
   archives (`.exe`, `.dll`, `.zip`…). Binary files are allowed only under `assets/` and `desktop/icons/`.
 - On a first-time contributor's PR, workflows wait until a maintainer approves running them.
-- Once approved, a maintainer adds the `automerge` label, and GitHub squash-merges when everything is green.
+- Once approved, a maintainer turns on **Enable auto-merge**, and GitHub squash-merges when everything is green.
