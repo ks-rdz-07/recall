@@ -1,6 +1,6 @@
 {
   "name": "@radaz-tech/recall",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "description": "Persistent memory for Claude Code. Local SQLite + FTS5, zero runtime dependencies.",
   "type": "module",
   "license": "MIT",
@@ -13,7 +13,7 @@
   "scripts": {
     "test": "node --test \"tests/*.test.mjs\"",
     "viewer": "npm --prefix viewer run dev",
-    "version": "node scripts/sync-version.mjs && git add plugin/.claude-plugin/plugin.json .claude-plugin/marketplace.json",
+    "version": "node scripts/sync-version.mjs && git add plugin/.claude-plugin/plugin.json .claude-plugin/marketplace.json desktop/tauri.conf.json",
     "prepublishOnly": "npm test"
   },
   "files": [

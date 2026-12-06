@@ -18,6 +18,7 @@ const DEFAULTS = {
   projects: {},            // per-project override: { "<folder name>": "on" | "off" }
   viewerDir: '',           // recall/viewer folder; when set, session start launches the viewer if it is down
   viewerPort: 7777,
+  viewerAuto: true,        // without viewerDir: download this version's prebuilt viewer once and start it at session start
   updateCheck: true,       // once a day, ask the npm registry for a newer version and say so at session start
 };
 

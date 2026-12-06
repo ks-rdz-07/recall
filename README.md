@@ -91,23 +91,29 @@ The import opens `~/.claude-mem/claude-mem.db` **read-only** and copies observat
 | `contextMaxChars` | `10000` | cap on injected context |
 | `maxEventChars` | `4000` | per tool input/output before compression |
 | `skipTools` | TodoWrite, … | tools never recorded |
-| `viewerDir` | `""` | path to `viewer/`; when set, session start launches the viewer if it is down and links the project's page |
+| `viewerAuto` | `true` | download this version's prebuilt viewer once and start it at session start |
+| `viewerDir` | `""` | development: run the viewer from this checkout instead of the prebuilt one |
 | `viewerPort` | `7777` | viewer port |
 | `updateCheck` | `true` | daily check for a newer version, shown at session start and in `recall status` |
 
 ## Viewer
 
+Nothing to set up: the first session after installing downloads the prebuilt viewer for your Recall version (from the GitHub release, about 4 MB) into `~/.recall/viewer/`, then starts it at every session start if it is not running. It listens on `http://localhost:7777` only.
+
 ```bash
-cd viewer && npm install && npm run build
-recall viewer --dir .     # starts it now, and at every session start from then on
+recall viewer                      # start it now and print this project's page
+recall config viewerAuto false     # never download or start it
+recall viewer --dir <checkout>/viewer   # development: run your own build instead
 ```
 
 Each project gets its own page; the session start message links it. URLs carry a hashed project id, not the folder name.
 
 ## Desktop app
 
+Windows: download `Recall-Desktop-<version>-setup.exe` from the [latest release](https://github.com/ks-rdz-07/recall/releases/latest). The installer is not code-signed yet, so Windows SmartScreen may ask you to confirm. macOS and Linux builds are not available yet.
+
 ```bash
-cd desktop && cargo tauri build     # or: cargo build --release
+cd desktop && npx @tauri-apps/cli@2 build     # build the installer yourself
 ```
 
 ## Development

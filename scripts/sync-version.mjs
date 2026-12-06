@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
-for (const file of ['plugin/.claude-plugin/plugin.json', '.claude-plugin/marketplace.json']) {
+for (const file of ['plugin/.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', 'desktop/tauri.conf.json']) {
   const text = readFileSync(file, 'utf8');
   const next = text.replace(/"version":\s*"[^"]+"/, `"version": "${version}"`);
   if (next === text && !text.includes(`"version": "${version}"`)) throw new Error(`no version field in ${file}`);

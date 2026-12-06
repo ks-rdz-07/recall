@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Recall CLI: Claude Code hook handler, MCP server and user commands.
-import { readFileSync, appendFileSync, mkdirSync, statSync, existsSync, writeFileSync, readdirSync, realpathSync } from 'node:fs';
+import { readFileSync, appendFileSync, mkdirSync, statSync, existsSync, writeFileSync, readdirSync, realpathSync, rmSync, renameSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline';
 import { connect } from 'node:net';
+import { createHash } from 'node:crypto';
 import * as store from './db.mjs';
 import { projectId } from './pid.mjs';
 import { compress } from './compress.mjs';
@@ -19,10 +20,14 @@ const SELF = fileURLToPath(import.meta.url);
 // plugin.json ships in both the npm package and the Claude Code plugin cache, so it is the one version source.
 export const VERSION = JSON.parse(readFileSync(join(dirname(SELF), '..', '.claude-plugin', 'plugin.json'), 'utf8')).version;
 
+// One line per entry: messages can carry text from the network or a model, so control characters
+// (newlines included) are flattened and length is capped. Nobody can forge extra log lines.
+export const logLine = (msg) => String(msg).replace(/[\x00-\x1f\x7f]+/g, ' ').slice(0, 2000);
+
 function log(msg) {
   try {
     mkdirSync(store.HOME, { recursive: true });
-    appendFileSync(join(store.HOME, 'recall.log'), `${new Date().toISOString()} ${msg}\n`);
+    appendFileSync(join(store.HOME, 'recall.log'), `${new Date().toISOString()} ${logLine(msg)}\n`);
   } catch {}
 }
 
@@ -46,14 +51,69 @@ const portOpen = (port) => new Promise((done) => {
   s.once('error', () => done(false));
 });
 
-// Start the built Next.js viewer unless something already listens on its port.
+// Prebuilt viewer (Next.js standalone) attached to the GitHub release of the same version.
+const viewerAsset = () => process.env.RECALL_VIEWER_URL
+  || `https://github.com/ks-rdz-07/recall/releases/download/v${VERSION}/recall-viewer.tgz`;
+export const managedViewerDir = () => join(store.HOME, 'viewer', VERSION);
+
+// Windows ships bsdtar in System32; Git's GNU tar on PATH misreads "C:\..." as a remote host.
+const tarBin = () => {
+  const sys = process.platform === 'win32' && join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+  return sys && existsSync(sys) ? sys : 'tar';
+};
+
+// The release lists SHA-256 sums next to its files; a download that does not match is never unpacked.
+async function expectedSha256(sumsUrl, name) {
+  const r = await fetch(sumsUrl, { signal: AbortSignal.timeout(30_000) });
+  if (!r.ok) throw new Error(`checksum list download failed: ${r.status}`);
+  const line = (await r.text()).split('\n').find((l) => l.trim().endsWith(` ${name}`) || l.trim().endsWith(`*${name}`));
+  const sum = line?.trim().split(/\s+/)[0]?.toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(sum || '')) throw new Error(`no checksum for ${name}`);
+  return sum;
+}
+
+export async function installViewer(dir, url = viewerAsset()) {
+  const name = url.split('/').pop();
+  const want = await expectedSha256(url.replace(/[^/]+$/, 'SHA256SUMS.txt'), name);
+  const r = await fetch(url, { signal: AbortSignal.timeout(180_000) });
+  if (!r.ok) throw new Error(`viewer download failed: ${r.status} ${url}`);
+  const data = Buffer.from(await r.arrayBuffer());
+  if (createHash('sha256').update(data).digest('hex') !== want) throw new Error('viewer download does not match its checksum');
+  const tmp = `${dir}.part-${process.pid}`;
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(tmp, { recursive: true });
+  const tgz = join(tmp, 'viewer.tgz');
+  writeFileSync(tgz, data);
+  const t = spawnSync(tarBin(), ['-xzf', tgz, '-C', tmp], { encoding: 'utf8', windowsHide: true });
+  if (t.status !== 0) { rmSync(tmp, { recursive: true, force: true }); throw new Error(`could not unpack the viewer: ${t.stderr || t.error}`); }
+  rmSync(tgz);
+  if (!existsSync(join(tmp, 'server.js'))) { rmSync(tmp, { recursive: true, force: true }); throw new Error('viewer archive has no server.js'); }
+  try { renameSync(tmp, dir); } catch (e) {
+    rmSync(tmp, { recursive: true, force: true });
+    if (!existsSync(join(dir, 'server.js'))) throw e; // another session installed it first
+  }
+}
+
+// Start the viewer unless something already listens on its port: a development checkout (viewerDir)
+// or, by default, the prebuilt viewer for this version, downloaded once into ~/.recall/viewer/<version>.
+// shortcut: a viewer from an older version keeps running after an upgrade until it stops; restart it in recall upgrade (#18).
 async function ensureViewer(cfg) {
-  if (!cfg.viewerDir) return 'off';
+  if (!cfg.viewerDir && !cfg.viewerAuto) return 'off';
   if (await portOpen(cfg.viewerPort)) return 'running';
-  const next = join(cfg.viewerDir, 'node_modules', 'next', 'dist', 'bin', 'next');
-  if (!existsSync(next) || !existsSync(join(cfg.viewerDir, '.next', 'BUILD_ID'))) return 'not built';
-  spawn(process.execPath, [next, 'start', '-H', '127.0.0.1', '-p', String(cfg.viewerPort)],
-    { cwd: cfg.viewerDir, detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  const port = String(cfg.viewerPort);
+  let cwd, args, env = process.env;
+  if (cfg.viewerDir) {
+    const next = join(cfg.viewerDir, 'node_modules', 'next', 'dist', 'bin', 'next');
+    if (!existsSync(next) || !existsSync(join(cfg.viewerDir, '.next', 'BUILD_ID'))) return 'not built';
+    cwd = cfg.viewerDir;
+    args = [next, 'start', '-H', '127.0.0.1', '-p', port];
+  } else {
+    cwd = managedViewerDir();
+    if (!existsSync(join(cwd, 'server.js'))) await installViewer(cwd);
+    args = [join(cwd, 'server.js')];
+    env = { ...process.env, PORT: port, HOSTNAME: '127.0.0.1' };
+  }
+  spawn(process.execPath, args, { cwd, env, detached: true, stdio: 'ignore', windowsHide: true }).unref();
   return 'started';
 }
 
@@ -73,6 +133,8 @@ async function checkUpdate() {
   const r = await fetch(`https://registry.npmjs.org/${PKG}/latest`, { signal: AbortSignal.timeout(5000) });
   if (!r.ok) throw new Error(`npm registry answered ${r.status}`);
   const { version } = await r.json();
+  // Store only a plain x.y.z: the value is shown to the user and later used in an npm command.
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) throw new Error('unexpected version from the npm registry');
   mkdirSync(store.HOME, { recursive: true });
   writeFileSync(updateFile(), JSON.stringify({ checked: Date.now(), latest: version }));
   return version;
@@ -150,8 +212,8 @@ export function handleHook(event, input, db = store.open()) {
       }
       const notes = [];
       if (cfg.updateCheck && updateNote()) notes.push(updateNote());
-      if (cfg.viewerDir) {
-        // The port check is async and the hook must stay fast, so a detached child starts the viewer.
+      if (cfg.viewerDir || cfg.viewerAuto) {
+        // The port check (and a first-run download) is async and the hook must stay fast, so a detached child starts the viewer.
         spawn(process.execPath, [SELF, 'viewer', '--ensure'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
         notes.push(`Recall viewer: ${viewerUrl(cfg, project)}`);
       }
@@ -285,7 +347,7 @@ async function status(db) {
   kv('pending', s.pending ? c.gold(`${s.pending} tool events waiting`) : c.green('nothing waiting'));
   const last = store.recent(db, { limit: 1 })[0];
   kv('last saved', last ? `${ago(last.created_at)} · ${short(last.title, 60)}` : c.gray('never'));
-  kv('database', `${join(store.HOME, 'recall.db')} ${c.gray(mb(fileSize(join(store.HOME, 'recall.db'))))}`);
+  kv('database', mb(fileSize(join(store.HOME, 'recall.db'))));
   kv('model', cfg.model);
   kv('version', updateNote() ? c.gold(updateNote()) : `${VERSION}${readUpdate().latest ? c.gray(' (latest)') : ''}`);
 }
@@ -325,8 +387,10 @@ export async function main(argv = process.argv.slice(2)) {
     return;
   }
   if (cmd === 'viewer' && args.includes('--ensure')) {
-    const r = await ensureViewer(store.settings());
-    if (r === 'not built') log('viewer not started: viewerDir has no build (run npm install && npm run build there)');
+    try {
+      const r = await ensureViewer(store.settings());
+      if (r === 'not built') log('viewer not started: viewerDir has no build (run npm install && npm run build there)');
+    } catch (e) { log(`viewer not started: ${e.message}`); }
     return;
   }
   if (cmd === 'compress' && (process.env.RECALL_CHILD || args.includes('--progress') || !process.stdout.isTTY)) {
@@ -470,8 +534,11 @@ export async function main(argv = process.argv.slice(2)) {
     case 'viewer': {
       if (flags.dir) store.saveSettings({ viewerDir: resolve(flags.dir) });
       const cfg = store.settings();
-      if (!cfg.viewerDir) return fail('viewer not set up: recall viewer --dir <path to recall/viewer>');
-      const r = await ensureViewer(cfg);
+      if (!cfg.viewerDir && !cfg.viewerAuto) return fail('viewer is off: recall config viewerAuto true (or recall viewer --dir <checkout>/viewer)');
+      let r;
+      const spin = !cfg.viewerDir && !existsSync(join(managedViewerDir(), 'server.js')) ? spinner('Downloading the viewer') : null;
+      try { r = await ensureViewer(cfg); } catch (e) { spin?.stop(); return fail(e.message); }
+      spin?.stop();
       if (r === 'not built') return fail(`build it first: cd "${cfg.viewerDir}" && npm install && npm run build`);
       return ok(`viewer ${r}: ${viewerUrl(cfg, project || here())}`);
     }

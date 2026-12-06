@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0 (2026-12-07)
+
+- The viewer works out of the box: the first session downloads the prebuilt viewer for the installed version from the GitHub release and starts it. No clone or build needed. Turn off with `recall config viewerAuto false`.
+- Each release ships a Windows installer for the desktop app.
+- Release files are scanned with ClamAV before they are published, with SHA-256 sums attached.
+- `recall status` and the viewer no longer show the database location.
+
 ## 1.1.2 (2026-12-07)
 
 - `recall upgrade` installs the exact new version (npm can serve a cached "latest" right after a release)
