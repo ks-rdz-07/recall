@@ -82,11 +82,9 @@ export async function installViewer(dir, url = viewerAsset()) {
   const tmp = `${dir}.part-${process.pid}`;
   rmSync(tmp, { recursive: true, force: true });
   mkdirSync(tmp, { recursive: true });
-  const tgz = join(tmp, 'viewer.tgz');
-  writeFileSync(tgz, data);
-  const t = spawnSync(tarBin(), ['-xzf', tgz, '-C', tmp], { encoding: 'utf8', windowsHide: true });
+  // The verified archive goes to tar on stdin: it is never written to disk as a file.
+  const t = spawnSync(tarBin(), ['-xzf', '-', '-C', tmp], { input: data, encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 20 });
   if (t.status !== 0) { rmSync(tmp, { recursive: true, force: true }); throw new Error(`could not unpack the viewer: ${t.stderr || t.error}`); }
-  rmSync(tgz);
   if (!existsSync(join(tmp, 'server.js'))) { rmSync(tmp, { recursive: true, force: true }); throw new Error('viewer archive has no server.js'); }
   try { renameSync(tmp, dir); } catch (e) {
     rmSync(tmp, { recursive: true, force: true });
