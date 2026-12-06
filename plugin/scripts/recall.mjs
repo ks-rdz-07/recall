@@ -479,12 +479,16 @@ export async function main(argv = process.argv.slice(2)) {
       let latest;
       try { latest = await checkUpdate(); } catch (e) { return fail(`could not reach the npm registry: ${e.message}`); }
       if (!newer(latest, VERSION) && !flags.force) return ok(`already on the latest version (${VERSION})`);
-      const run = (bin, a) => spawnSync(bin, a, { stdio: 'inherit', shell: true, windowsHide: true }).status === 0;
-      if (run('npm', ['install', '-g', `${PKG}@latest`])) ok(`CLI updated to ${latest}`);
-      else warn(`CLI update failed. Run it yourself: npm install -g ${PKG}@latest`);
+      // The version goes into a shell command, so accept only plain x.y.z from the registry.
+      if (!/^\d+\.\d+\.\d+$/.test(latest)) return fail(`unexpected version from the npm registry: ${latest}`);
+      // One command string: npm and claude are .cmd shims on Windows and need a shell (fixed args only).
+      const run = (cmd) => spawnSync(cmd, { stdio: 'inherit', shell: true, windowsHide: true }).status === 0;
+      // Install the exact version: right after a release npm can still serve the old "latest" from cache.
+      if (run(`npm install -g ${PKG}@${latest}`)) ok(`CLI updated to ${latest}`);
+      else warn(`CLI update failed. Run it yourself: npm install -g ${PKG}@${latest}`);
       if (pluginInstalled()) {
-        run('claude', ['plugin', 'marketplace', 'update', 'recall']);
-        if (run('claude', ['plugin', 'update', 'recall@recall'])) ok('Claude Code plugin updated. Restart Claude Code to load it.');
+        run('claude plugin marketplace update recall');
+        if (run('claude plugin update recall@recall')) ok('Claude Code plugin updated. Restart Claude Code to load it.');
         else warn('Plugin update failed. In Claude Code run: /plugin update recall@recall');
       }
       return;

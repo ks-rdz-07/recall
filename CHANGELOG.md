@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2 (2026-12-07)
+
+- `recall upgrade` installs the exact new version (npm can serve a cached "latest" right after a release)
+  and no longer prints a Node DEP0190 warning.
+
 ## 1.1.1 (2026-12-07)
 
 - Releases publish to npm automatically when a version bump merges into main (npm trusted publishing).
