@@ -1,0 +1,50 @@
+# Publishes to npm when a version bump lands on main. Uses npm trusted publishing (OIDC), so there is
+# no npm token in this repository. One-time setup on npmjs.com: package settings > Trusted publisher >
+# GitHub Actions, repository ks-rdz-07/recall, workflow release.yml.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  npm:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # creates the vX.Y.Z tag and GitHub release
+      id-token: write   # npm trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          registry-url: "https://registry.npmjs.org"
+      - name: Skip if this version is already on npm
+        id: check
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if npm view "@radaz-tech/recall@$V" version >/dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$V is already on npm, nothing to do"
+          fi
+      - if: steps.check.outputs.published != 'true'
+        run: npm publish --provenance --access public
+      - name: Tag and GitHub release
+        if: steps.check.outputs.published != 'true'
+        run: gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --notes "See CHANGELOG.md"
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
