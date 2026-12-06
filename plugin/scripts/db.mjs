@@ -2,7 +2,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, basename } from 'node:path';
+import { join } from 'node:path';
 
 export const HOME = process.env.RECALL_HOME || join(homedir(), '.recall');
 
@@ -51,7 +51,8 @@ export function isEnabled(cfg, project) {
 export const DEFAULT_SETTINGS = DEFAULTS;
 
 // Project identity = the working directory's folder name (the same key the old store used, so imports line up).
-export const projectOf = (cwd) => basename(String(cwd || process.cwd()).replace(/[\\/]+$/, '')) || 'unknown';
+// Split on both separators: a Windows path seen on Linux (or the reverse) still yields the folder name.
+export const projectOf = (cwd) => String(cwd || process.cwd()).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || 'unknown';
 export const projectName = (project) => project;
 
 const MIGRATIONS = [
