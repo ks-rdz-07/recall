@@ -54,7 +54,7 @@ export function getInfo() {
   const file = join(db.HOME, 'recall.db');
   let size = 0;
   try { size = statSync(file).size; } catch {}
-  return { version: plugin.version as string, file, size, enabled: cfg.enabled !== false, model: cfg.model as string,
+  return { version: plugin.version as string, size, enabled: cfg.enabled !== false, model: cfg.model as string,
     contextTokens: Math.round(cfg.contextMaxChars / 4) };
 }
 export const getProjectPath = (project: string) => withDb((d) => db.projectPath(d, project) as string | null);

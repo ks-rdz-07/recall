@@ -41,7 +41,6 @@ export default function Overview() {
           ] as const).map(([k, v]) => (
             <div key={k}><dt className="label">{k}</dt><dd className={`mt-0.5 font-medium ${k === 'Capture' && v === 'off' ? 'text-accent' : ''}`}>{v}</dd></div>
           ))}
-          <div className="min-w-0"><dt className="label">Location</dt><dd className="mt-0.5 break-all font-mono text-xs text-muted">{info.file}</dd></div>
         </dl>
       </section>
 
