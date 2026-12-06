@@ -212,6 +212,9 @@ test('prebuilt viewer download unpacks into place, and a bad download fails clea
     mkdirSync(join(process.env.RECALL_HOME, 'viewer'), { recursive: true });
     await installViewer(dest, `${base}/ok/recall-viewer.tgz`);
     assert.ok(existsSync(join(dest, 'server.js')));
+    // a newer install removes the older version's folder
+    await installViewer(join(process.env.RECALL_HOME, 'viewer', 'x.y.z2'), `${base}/ok/recall-viewer.tgz`);
+    assert.ok(!existsSync(dest));
     await assert.rejects(installViewer(join(process.env.RECALL_HOME, 'viewer', 'bad'), `${base}/missing/recall-viewer.tgz`), /404/);
     await assert.rejects(installViewer(join(process.env.RECALL_HOME, 'viewer', 'bad'), `${base}/tampered/recall-viewer.tgz`), /checksum/);
     await assert.rejects(installViewer(join(process.env.RECALL_HOME, 'viewer', 'bad'), `${base}/nosums/recall-viewer.tgz`), /checksum list/);

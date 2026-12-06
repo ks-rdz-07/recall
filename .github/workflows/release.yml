@@ -84,7 +84,7 @@ jobs:
         working-directory: desktop
         shell: bash
         run: |
-          npx --yes @tauri-apps/cli@2 build --ci
+          npx --yes @tauri-apps/cli@2.13.0 build --ci
           cp target/release/bundle/nsis/*-setup.exe "$GITHUB_WORKSPACE/Recall-Desktop-$VERSION-setup.exe"
         env:
           VERSION: ${{ needs.check.outputs.version }}

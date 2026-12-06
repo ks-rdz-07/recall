@@ -92,6 +92,11 @@ export async function installViewer(dir, url = viewerAsset()) {
     rmSync(tmp, { recursive: true, force: true });
     if (!existsSync(join(dir, 'server.js'))) throw e; // another session installed it first
   }
+  // Drop viewers of other versions; a folder still in use by a running viewer is left for next time.
+  const parent = dirname(dir);
+  for (const old of readdirSync(parent)) {
+    if (join(parent, old) !== dir && !old.includes('.part-')) try { rmSync(join(parent, old), { recursive: true, force: true }); } catch {}
+  }
 }
 
 // Start the viewer unless something already listens on its port: a development checkout (viewerDir)
