@@ -54,3 +54,15 @@ export function importClaudeMem(db, file = DEFAULT_SOURCE) {
   }
   return counts;
 }
+export function claudeMemPending(db, file = DEFAULT_SOURCE) {
+    try {
+          const src = new DatabaseSync(file, { readOnly: true });
+          try {
+                  const totalObs = src.prepare('SELECT COUNT(*) AS n FROM observations').get().n;
+                  const totalSum = src.prepare('SELECT COUNT(*) AS n FROM session_summaries').get().n;
+                  const impObs = db.prepare("SELECT COUNT(*) AS n FROM imported WHERE source = 'claude-mem' AND kind = 'observation'").get().n;
+                  const impSum = db.prepare("SELECT COUNT(*) AS n FROM imported WHERE source = 'claude-mem' AND kind = 'summary'").get().n;
+                  return { observations: totalObs, summaries: totalSum, pending: (totalObs - impObs) + (totalSum - impSum) };
+          } finally { src.close(); }
+    } catch { return null; }
+}

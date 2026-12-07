@@ -13,7 +13,7 @@ import * as store from './db.mjs';
 import { projectId } from './pid.mjs';
 import { compress } from './compress.mjs';
 import { serveMcp } from './mcp.mjs';
-import { importClaudeMem, DEFAULT_SOURCE } from './import.mjs';
+import { importClaudeMem, claudeMemPending, DEFAULT_SOURCE } from './import.mjs';
 import { recordTranscript } from './transcript.mjs';
 import { c, banner, spinner, ok, warn, fail, kv, typeTag } from './ui.mjs';
 
@@ -534,7 +534,12 @@ export async function main(argv = process.argv.slice(2)) {
       const ver = claudeAvailable(cfg);
       check(!!ver, `claude CLI ${ver || ''}`.trim(), `set claudePath: recall config claudePath <path>`);
       check(pluginInstalled(), 'plugin installed in Claude Code', '/plugin marketplace add <repo> then /plugin install recall');
-      if (existsSync(DEFAULT_SOURCE)) warn(`claude-mem data found ${c.gray('→ recall import')}`);
+        if (existsSync(DEFAULT_SOURCE)) {
+              const s = claudeMemPending(db, DEFAULT_SOURCE);
+              if (s && s.pending === 0) ok(`claude-mem synced (${s.observations} observations)`);
+              else if (s) warn(`${s.pending} new rows ${c.gray('→ recall import')}`);
+              else warn(`claude-mem data found ${c.gray('→ recall import')}`);
+        }          
       return;
     }
     case 'viewer': {

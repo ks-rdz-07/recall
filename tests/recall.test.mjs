@@ -12,7 +12,7 @@ store.saveSettings({ viewerAuto: false, updateCheck: false });
 const { compress, parseModelJson } = await import('../plugin/scripts/compress.mjs');
 const { handleHook, buildContext, viewerUrl, newer, VERSION, installViewer, logLine } = await import('../plugin/scripts/recall.mjs');
 const { handle } = await import('../plugin/scripts/mcp.mjs');
-const { importClaudeMem } = await import('../plugin/scripts/import.mjs');
+const { importClaudeMem, claudeMemPending } = await import('../plugin/scripts/import.mjs');
 const { parseTranscript, recordTranscript } = await import('../plugin/scripts/transcript.mjs');
 
 const fresh = () => store.open(':memory:');
@@ -112,6 +112,27 @@ test('claude-mem import is idempotent and keeps timestamps', () => {
   assert.equal(o.type, 'discovery');
   assert.equal(o.created_at, 1700000000000);
   assert.deepEqual(o.files, ['b.ts', 'a.ts']);
+});
+test('claudeMemPending reports no pending rows after import and one after a new row', () => {
+    const file = join(process.env.RECALL_HOME, 'pending.db');
+    const src = new DatabaseSync(file);
+    src.exec(`CREATE TABLE observations (id INTEGER PRIMARY KEY, memory_session_id TEXT, project TEXT, text TEXT, type TEXT,
+        title TEXT, subtitle TEXT, facts TEXT, narrative TEXT, concepts TEXT, files_read TEXT, files_modified TEXT, created_at_epoch INTEGER);
+            CREATE TABLE session_summaries (id INTEGER PRIMARY KEY, memory_session_id TEXT, project TEXT, request TEXT, investigated TEXT,
+                learned TEXT, completed TEXT, next_steps TEXT, created_at_epoch INTEGER);
+                  INSERT INTO observations (id, memory_session_id, project, type, title, created_at_epoch) VALUES (1,'m1','api','gotcha','Port clash',17000000000000);
+                    INSERT INTO session_summaries (id, memory_session_id, project, request, created_at_epoch) VALUES (1,'m1','api','fix ports',17000000000000);`);
+    src.close();
+    const db = fresh();
+    importClaudeMem(db, file);
+    const afterImport = claudeMemPending(db, file);
+    assert.equal(afterImport.pending, 0);
+    assert.equal(afterImport.observations, 1);
+    assert.equal(afterImport.summaries, 1);
+    const again = new DatabaseSync(file);
+    again.exec(`INSERT INTO observations (id, memory_session_id, project, type, title, created_at_epoch) VALUES (2,'m1','api','gotcha','Port clash 2',17000000000000);`);
+    again.close();
+    assert.equal(claudeMemPending(db, file).pending, 1);
 });
 
 test('offline record from a transcript, once', () => {
