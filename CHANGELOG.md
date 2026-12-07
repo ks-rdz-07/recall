@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.1 (2026-12-07)
+
+- The session start message links the overview until a project has stored memory, instead of a project page that does not exist yet.
+- The prebuilt viewer no longer bundles the image library (sharp): about 3 MB to download instead of 11 MB.
+
+## 1.2.0 (2026-12-07)
+
+- The viewer works out of the box: the first session downloads the prebuilt viewer for the installed version from the GitHub release and starts it. No clone or build needed. Turn off with `recall config viewerAuto false`.
+- Each release ships a Windows installer for the desktop app.
+- Release files are scanned with ClamAV before they are published, with SHA-256 sums attached.
+- `recall status` and the viewer no longer show the database location.
+
 ## 1.1.2 (2026-12-07)
 
 - `recall upgrade` installs the exact new version (npm can serve a cached "latest" right after a release)

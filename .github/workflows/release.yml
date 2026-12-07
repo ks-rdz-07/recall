@@ -1,6 +1,6 @@
-# Publishes to npm when a version bump lands on main. Uses npm trusted publishing (OIDC), so there is
-# no npm token in this repository. One-time setup on npmjs.com: package settings > Trusted publisher >
-# GitHub Actions, repository ks-rdz-07/recall, workflow release.yml.
+# Release on a version bump: build the prebuilt viewer and the desktop installer, scan both with ClamAV,
+# then publish to npm and create the GitHub release with both attached. Nothing is published if a step fails.
+# npm uses trusted publishing (OIDC): no npm token in this repository.
 name: Release
 
 on:
@@ -17,8 +17,106 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  npm:
-    name: Publish to npm
+  check:
+    name: Is this version new?
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      publish: ${{ steps.v.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: v
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if npm view "@radaz-tech/recall@$V" version >/dev/null 2>&1; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$V is already on npm, nothing to do"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  viewer:
+    name: Build prebuilt viewer
+    needs: check
+    if: needs.check.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: viewer/package-lock.json
+      - name: Build (Next.js standalone) and pack
+        working-directory: viewer
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          cp -r .next/static .next/standalone/viewer/.next/static
+          tar -czf "$GITHUB_WORKSPACE/recall-viewer.tgz" -C .next/standalone/viewer .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: viewer
+          path: recall-viewer.tgz
+          if-no-files-found: error
+
+  desktop:
+    name: Build desktop installer (Windows)
+    needs: check
+    if: needs.check.outputs.publish == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: desktop
+      - name: Build the NSIS installer
+        working-directory: desktop
+        shell: bash
+        run: |
+          npx --yes @tauri-apps/cli@2.13.0 build --ci
+          cp target/release/bundle/nsis/*-setup.exe "$GITHUB_WORKSPACE/Recall-Desktop-$VERSION-setup.exe"
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop
+          path: Recall-Desktop-*-setup.exe
+          if-no-files-found: error
+
+  scan:
+    name: Malware scan of release files (ClamAV)
+    needs: [viewer, desktop]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Install ClamAV with fresh signatures
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clamav
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam --quiet
+      - name: Scan, including inside the viewer archive and the installer
+        run: |
+          ls -la dist
+          clamscan --recursive --infected --scan-archive=yes dist
+
+  publish:
+    name: Publish to npm and GitHub
+    needs: [check, scan]
     runs-on: ubuntu-latest
     permissions:
       contents: write   # creates the vX.Y.Z tag and GitHub release
@@ -31,20 +129,15 @@ jobs:
         with:
           node-version: "26"
           registry-url: "https://registry.npmjs.org"
-      - name: Skip if this version is already on npm
-        id: check
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - run: npm publish --provenance --access public
+      - name: Tag and GitHub release with the viewer and the installer
         run: |
-          V=$(node -p "require('./package.json').version")
-          echo "version=$V" >> "$GITHUB_OUTPUT"
-          if npm view "@radaz-tech/recall@$V" version >/dev/null 2>&1; then
-            echo "published=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::$V is already on npm, nothing to do"
-          fi
-      - if: steps.check.outputs.published != 'true'
-        run: npm publish --provenance --access public
-      - name: Tag and GitHub release
-        if: steps.check.outputs.published != 'true'
-        run: gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --notes "See CHANGELOG.md"
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --notes "See CHANGELOG.md" dist/*
         env:
-          VERSION: ${{ steps.check.outputs.version }}
+          VERSION: ${{ needs.check.outputs.version }}
           GH_TOKEN: ${{ github.token }}

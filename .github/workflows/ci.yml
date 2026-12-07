@@ -31,7 +31,8 @@ jobs:
           PKG=$(node -p "require('./package.json').version")
           PLUGIN=$(node -p "require('./plugin/.claude-plugin/plugin.json').version")
           MARKET=$(node -p "require('./.claude-plugin/marketplace.json').plugins[0].version")
-          [ "$PKG" = "$PLUGIN" ] && [ "$PKG" = "$MARKET" ] || { echo "::error::package.json $PKG, plugin.json $PLUGIN, marketplace.json $MARKET"; exit 1; }
+          DESKTOP=$(node -p "require('./desktop/tauri.conf.json').version")
+          [ "$PKG" = "$PLUGIN" ] && [ "$PKG" = "$MARKET" ] && [ "$PKG" = "$DESKTOP" ] || { echo "::error::package.json $PKG, plugin.json $PLUGIN, marketplace.json $MARKET, tauri.conf.json $DESKTOP"; exit 1; }
       - run: npm test
 
   viewer:

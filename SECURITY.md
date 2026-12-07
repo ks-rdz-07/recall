@@ -4,7 +4,8 @@
 
 | Version | Supported |
 | ------- | --------- |
-| 1.1.x   | Yes       |
+| 1.2.x   | Yes       |
+| 1.1.x   | No        |
 | 1.0.x   | No        |
 
 ## Reporting a vulnerability
@@ -33,6 +34,7 @@ We aim to acknowledge every report within 7 days.
   with `recall config updateCheck false`.
 - **Redaction.** Text inside `<private>…</private>` is replaced before it is stored, and injected
   `<system-reminder>` blocks are stripped. Capture can be turned off globally or per project.
+- **Prebuilt viewer.** Unless `viewerAuto` is off, the first session downloads `recall-viewer.tgz` for the installed version from this repository's GitHub release over HTTPS and runs it with Node. Release files are built in GitHub Actions, scanned with ClamAV before upload, and listed with SHA-256 sums in `SHA256SUMS.txt`.
 - **Viewer.** The web viewer has no login, so it listens on `127.0.0.1` only and opens the database
   read-only (`PRAGMA query_only`). Project names do not appear in its URLs.
 - **claude-mem import.** The import opens `~/.claude-mem/claude-mem.db` read-only.

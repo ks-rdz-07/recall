@@ -7,8 +7,10 @@ import { DatabaseSync } from 'node:sqlite';
 
 process.env.RECALL_HOME = mkdtempSync(join(tmpdir(), 'recall-test-'));
 const store = await import('../plugin/scripts/db.mjs');
+// No network from tests: background viewer downloads and version checks stay off unless a test asks.
+store.saveSettings({ viewerAuto: false, updateCheck: false });
 const { compress, parseModelJson } = await import('../plugin/scripts/compress.mjs');
-const { handleHook, buildContext, viewerUrl, newer, VERSION } = await import('../plugin/scripts/recall.mjs');
+const { handleHook, buildContext, viewerUrl, newer, VERSION, installViewer, logLine } = await import('../plugin/scripts/recall.mjs');
 const { handle } = await import('../plugin/scripts/mcp.mjs');
 const { importClaudeMem } = await import('../plugin/scripts/import.mjs');
 const { parseTranscript, recordTranscript } = await import('../plugin/scripts/transcript.mjs');
@@ -131,14 +133,17 @@ test('offline record from a transcript, once', () => {
   assert.equal(recordTranscript(db, file).skipped, 'session already captured');
 });
 
-test('session start links the project viewer page once viewerDir is set', async () => {
+test('session start links the project viewer page once the viewer is on', async () => {
   const db = fresh();
   const input = { session_id: 'v1', cwd: '/code/my shop' };
   assert.equal(handleHook('session-start', input, db), '');
   // a folder without a build: the background launcher only logs, the link is still shown
   store.saveSettings({ viewerDir: join(process.env.RECALL_HOME, 'no-viewer') });
-  const out = JSON.parse(handleHook('session-start', input, db));
   const { projectId } = await import('../plugin/scripts/pid.mjs');
+  // no memory yet: the project has no viewer page, so the overview is linked
+  assert.equal(JSON.parse(handleHook('session-start', input, db)).systemMessage, 'Recall viewer: http://localhost:7777/');
+  store.saveObservation(db, 'v0', 'my shop', { type: 'decision', title: 'Use SQLite' });
+  const out = JSON.parse(handleHook('session-start', input, db));
   assert.equal(out.systemMessage, `Recall viewer: http://localhost:7777/project?p=${projectId('my shop')}`);
   assert.match(projectId('my shop'), /^[0-9a-z]{14}$/);
   assert.notEqual(projectId('shop'), projectId('shop2'));
@@ -175,4 +180,53 @@ test('compression records token use and raw size for the overview', () => {
   assert.ok(t.memory > 0);
   compress(db, 'none', () => reply); // nothing pending: no extra usage row
   assert.equal(store.tokenStats(db).runs, 1);
+});
+
+test('prebuilt viewer download unpacks into place, and a bad download fails cleanly', async () => {
+  const { createServer } = await import('node:http');
+  const { spawnSync } = await import('node:child_process');
+  const { mkdirSync, readFileSync, existsSync } = await import('node:fs');
+  const src = join(process.env.RECALL_HOME, 'viewer-src');
+  mkdirSync(src, { recursive: true });
+  writeFileSync(join(src, 'server.js'), '// viewer');
+  const tgz = join(process.env.RECALL_HOME, 'viewer.tgz');
+  const tar = process.platform === 'win32' ? join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar';
+  assert.equal(spawnSync(tar, ['-czf', tgz, '-C', src, '.']).status, 0);
+  const { createHash } = await import('node:crypto');
+  const sum = createHash('sha256').update(readFileSync(tgz)).digest('hex');
+  const files = {
+    '/ok/recall-viewer.tgz': () => readFileSync(tgz),
+    '/ok/SHA256SUMS.txt': () => `${sum}  recall-viewer.tgz
+`,
+    '/tampered/recall-viewer.tgz': () => Buffer.concat([readFileSync(tgz), Buffer.from('x')]),
+    '/tampered/SHA256SUMS.txt': () => `${sum}  recall-viewer.tgz
+`,
+    '/missing/SHA256SUMS.txt': () => `${sum}  recall-viewer.tgz
+`,
+  };
+  const server = createServer((req, res) => {
+    const f = files[req.url];
+    if (f) res.end(f()); else { res.statusCode = 404; res.end(); }
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const dest = join(process.env.RECALL_HOME, 'viewer', 'x.y.z');
+    mkdirSync(join(process.env.RECALL_HOME, 'viewer'), { recursive: true });
+    await installViewer(dest, `${base}/ok/recall-viewer.tgz`);
+    assert.ok(existsSync(join(dest, 'server.js')));
+    // a newer install removes the older version's folder
+    await installViewer(join(process.env.RECALL_HOME, 'viewer', 'x.y.z2'), `${base}/ok/recall-viewer.tgz`);
+    assert.ok(!existsSync(dest));
+    await assert.rejects(installViewer(join(process.env.RECALL_HOME, 'viewer', 'bad'), `${base}/missing/recall-viewer.tgz`), /404/);
+    await assert.rejects(installViewer(join(process.env.RECALL_HOME, 'viewer', 'bad'), `${base}/tampered/recall-viewer.tgz`), /checksum/);
+    await assert.rejects(installViewer(join(process.env.RECALL_HOME, 'viewer', 'bad'), `${base}/nosums/recall-viewer.tgz`), /checksum list/);
+    assert.ok(!existsSync(join(process.env.RECALL_HOME, 'viewer', 'bad')));
+  } finally { server.close(); }
+});
+
+test('log lines cannot be split or forged by message content', () => {
+  const nl = String.fromCharCode(10), cr = String.fromCharCode(13), esc = String.fromCharCode(27);
+  assert.equal(logLine(`fail${nl}2026-01-01 fake entry${cr}${esc}[31m`), 'fail 2026-01-01 fake entry [31m');
+  assert.equal(logLine('x'.repeat(5000)).length, 2000);
 });
