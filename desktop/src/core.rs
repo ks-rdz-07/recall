@@ -76,6 +76,24 @@ impl Persist {
     }
 }
 
+/// Viewer address from `viewerPort` in the CLI's `settings.json` (default 7777).
+pub fn viewer_url() -> String {
+    viewer_url_from(&std::fs::read_to_string(recall_home().join("settings.json")).unwrap_or_default())
+}
+
+pub fn viewer_url_from(settings: &str) -> String {
+    let port = serde_json::from_str::<serde_json::Value>(settings)
+        .ok()
+        .and_then(|v| match &v["viewerPort"] {
+            serde_json::Value::Number(n) => n.as_u64(),
+            serde_json::Value::String(s) => s.trim().parse().ok(),
+            _ => None,
+        })
+        .filter(|p| (1..=65535).contains(p))
+        .unwrap_or(7777);
+    format!("http://localhost:{port}")
+}
+
 /// Default recall.mjs: `$CLAUDE_PLUGIN_ROOT`, else `plugin/scripts/recall.mjs` in an ancestor of the executable.
 pub fn default_recall_path() -> Option<PathBuf> {
     let rel = ["plugin", "scripts", "recall.mjs"];
@@ -111,5 +129,16 @@ mod tests {
         assert_eq!(project_name("/home/dev/mobile-app/"), "mobile-app");
         assert_eq!(project_name("/"), "unknown");
         assert_eq!(project_name(""), "unknown");
+    }
+
+    #[test]
+    fn viewer_port_from_settings() {
+        assert_eq!(viewer_url_from(r#"{"viewerPort":8080}"#), "http://localhost:8080");
+        assert_eq!(viewer_url_from(r#"{"viewerPort":"9000"}"#), "http://localhost:9000");
+        assert_eq!(viewer_url_from(r#"{"viewerPort":0}"#), "http://localhost:7777");
+        assert_eq!(viewer_url_from(r#"{"viewerPort":70000}"#), "http://localhost:7777");
+        assert_eq!(viewer_url_from(r#"{"other":1}"#), "http://localhost:7777");
+        assert_eq!(viewer_url_from("not json"), "http://localhost:7777");
+        assert_eq!(viewer_url_from(""), "http://localhost:7777");
     }
 }
