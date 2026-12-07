@@ -37,7 +37,7 @@ function compressInBackground(sessionId) {
 }
 
 // ---------- viewer ----------
-export const viewerUrl = (cfg, project) => `http://localhost:${cfg.viewerPort}/project?p=${projectId(project)}`;
+export const viewerUrl = (cfg, project) => `http://localhost:${cfg.viewerPort}/${project ? `project?p=${projectId(project)}` : ''}`;
 
 const portOpen = (port) => new Promise((done) => {
   const s = connect(port, '127.0.0.1');
@@ -473,7 +473,10 @@ export async function main(argv = process.argv.slice(2)) {
       if (!cfg.viewerDir) return fail('viewer not set up: recall viewer --dir <path to recall/viewer>');
       const r = await ensureViewer(cfg);
       if (r === 'not built') return fail(`build it first: cd "${cfg.viewerDir}" && npm install && npm run build`);
-      return ok(`viewer ${r}: ${viewerUrl(cfg, project || here())}`);
+      const target = project || here();
+      // Match the viewer's project lookup: a folder alone is not stored memory.
+      const known = store.stats(db).projects.some(p => p.project === target);
+      return ok(`viewer ${r}: ${viewerUrl(cfg, known ? target : undefined)}`);
     }
     case 'upgrade': {
       let latest;
