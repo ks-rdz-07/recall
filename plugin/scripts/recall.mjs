@@ -8,6 +8,7 @@ import { homedir } from 'node:os';
 import { createInterface } from 'node:readline';
 import { connect } from 'node:net';
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import * as store from './db.mjs';
 import { projectId } from './pid.mjs';
 import { compress } from './compress.mjs';
@@ -18,7 +19,7 @@ import { c, banner, spinner, ok, warn, fail, kv, typeTag } from './ui.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
 // plugin.json ships in both the npm package and the Claude Code plugin cache, so it is the one version source.
-export const VERSION = JSON.parse(readFileSync(join(dirname(SELF), '..', '.claude-plugin', 'plugin.json'), 'utf8')).version;
+export const VERSION = createRequire(import.meta.url)('../.claude-plugin/plugin.json').version;
 
 // One line per entry: messages can carry text from the network or a model, so control characters
 // (newlines included) are flattened and length is capped. Nobody can forge extra log lines.
@@ -65,7 +66,7 @@ const tarBin = () => {
 // The release lists SHA-256 sums next to its files; a download that does not match is never unpacked.
 async function expectedSha256(sumsUrl, name) {
   const r = await fetch(sumsUrl, { signal: AbortSignal.timeout(30_000) });
-  if (!r.ok) throw new Error(`checksum list download failed: ${r.status}`);
+  if (!r.ok) throw new Error(`checksum list download failed: ${Math.trunc(r.status)}`);
   const line = (await r.text()).split('\n').find((l) => l.trim().endsWith(` ${name}`) || l.trim().endsWith(`*${name}`));
   const sum = line?.trim().split(/\s+/)[0]?.toLowerCase();
   if (!/^[0-9a-f]{64}$/.test(sum || '')) throw new Error(`no checksum for ${name}`);
@@ -76,7 +77,7 @@ export async function installViewer(dir, url = viewerAsset()) {
   const name = url.split('/').pop();
   const want = await expectedSha256(url.replace(/[^/]+$/, 'SHA256SUMS.txt'), name);
   const r = await fetch(url, { signal: AbortSignal.timeout(180_000) });
-  if (!r.ok) throw new Error(`viewer download failed: ${r.status} ${url}`);
+  if (!r.ok) throw new Error(`viewer download failed: ${Math.trunc(r.status)} ${url}`);
   const data = Buffer.from(await r.arrayBuffer());
   if (createHash('sha256').update(data).digest('hex') !== want) throw new Error('viewer download does not match its checksum');
   const tmp = `${dir}.part-${process.pid}`;
@@ -134,7 +135,7 @@ const readUpdate = () => { try { return JSON.parse(readFileSync(updateFile(), 'u
 // Asks the public npm registry for the latest version. Sends nothing about the user or their memory.
 async function checkUpdate() {
   const r = await fetch(`https://registry.npmjs.org/${PKG}/latest`, { signal: AbortSignal.timeout(5000) });
-  if (!r.ok) throw new Error(`npm registry answered ${r.status}`);
+  if (!r.ok) throw new Error(`npm registry answered ${Math.trunc(r.status)}`);
   const { version } = await r.json();
   // Store only a plain x.y.z: the value is shown to the user and later used in an npm command.
   if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) throw new Error('unexpected version from the npm registry');
