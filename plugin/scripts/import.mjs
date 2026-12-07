@@ -24,7 +24,7 @@ export function importClaudeMem(db, file = DEFAULT_SOURCE) {
   try {
     for (const r of src.prepare('SELECT * FROM observations ORDER BY id').iterate()) {
       if (seen.get(SOURCE, 'observation', String(r.id))) { counts.skipped++; continue; }
-      touchSession(db, r.memory_session_id, r.project);
+      touchSession(db, r.memory_session_id, r.project, null, r.created_at_epoch);
       const id = saveObservation(db, r.memory_session_id, r.project, {
         type: TYPE_MAP[r.type] || r.type,
         title: r.title || r.subtitle || (r.text || '').slice(0, 120) || 'Untitled',
@@ -38,7 +38,7 @@ export function importClaudeMem(db, file = DEFAULT_SOURCE) {
     }
     for (const r of src.prepare('SELECT * FROM session_summaries ORDER BY id').iterate()) {
       if (seen.get(SOURCE, 'summary', String(r.id))) { counts.skipped++; continue; }
-      touchSession(db, r.memory_session_id, r.project);
+      touchSession(db, r.memory_session_id, r.project, null, r.created_at_epoch);
       const learned = [r.investigated, r.learned].filter(Boolean).join('\n');
       const id = saveSummary(db, r.memory_session_id, r.project,
         { request: r.request, completed: r.completed, learned, next_steps: r.next_steps }, r.created_at_epoch);

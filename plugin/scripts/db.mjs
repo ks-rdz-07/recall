@@ -115,6 +115,11 @@ const MIGRATIONS = [
     input_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0,
     raw_chars INTEGER NOT NULL DEFAULT 0, cost_usd REAL NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
   );`,
+  // v5: imported sessions were stamped with the import time; a session starts no later than its first row
+  `UPDATE sessions SET started_at = MIN(started_at,
+    COALESCE((SELECT MIN(created_at) FROM observations WHERE session_id = sessions.id), started_at),
+    COALESCE((SELECT MIN(created_at) FROM summaries WHERE session_id = sessions.id), started_at),
+    COALESCE((SELECT MIN(created_at) FROM prompts WHERE session_id = sessions.id), started_at));`,
 ];
 
 export function open(file = join(HOME, 'recall.db')) {
@@ -147,8 +152,10 @@ export const redact = (s) =>
 
 const clip = (s, n) => (s && s.length > n ? s.slice(0, n) + `\n…[${s.length - n} more chars]` : s);
 
-export function touchSession(db, sessionId, project, cwd) {
-  db.prepare('INSERT OR IGNORE INTO sessions (id, project, started_at) VALUES (?, ?, ?)').run(sessionId, project, now());
+// `at` is the time of the row being stored; the session keeps the earliest one (imports arrive out of order).
+export function touchSession(db, sessionId, project, cwd, at = now()) {
+  db.prepare(`INSERT INTO sessions (id, project, started_at) VALUES (?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET started_at = MIN(started_at, excluded.started_at)`).run(sessionId, project, at);
   if (cwd) db.prepare('UPDATE sessions SET cwd = ? WHERE id = ? AND cwd IS NULL').run(String(cwd), sessionId);
 }
 

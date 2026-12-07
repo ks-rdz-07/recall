@@ -114,6 +114,37 @@ test('claude-mem import is idempotent and keeps timestamps', () => {
   assert.deepEqual(o.files, ['b.ts', 'a.ts']);
 });
 
+test('claude-mem import creates one session per source session, started at its earliest row', () => {
+  const file = join(process.env.RECALL_HOME, 'sessions.db');
+  const src = new DatabaseSync(file);
+  src.exec(`CREATE TABLE observations (id INTEGER PRIMARY KEY, memory_session_id TEXT, project TEXT, text TEXT, type TEXT,
+    title TEXT, subtitle TEXT, facts TEXT, narrative TEXT, concepts TEXT, files_read TEXT, files_modified TEXT, created_at_epoch INTEGER);
+    CREATE TABLE session_summaries (id INTEGER PRIMARY KEY, memory_session_id TEXT, project TEXT, request TEXT, investigated TEXT,
+    learned TEXT, completed TEXT, next_steps TEXT, created_at_epoch INTEGER);
+    INSERT INTO observations (id, memory_session_id, project, type, title, created_at_epoch) VALUES
+      (1,'m1','api','change','Later',1700000500000), (2,'m1','api','change','Earlier',1700000100000), (3,'m2','web','change','Other',1700000900000);
+    INSERT INTO session_summaries (id, memory_session_id, project, request, created_at_epoch) VALUES (1,'m1','api','fix',1700000050000);`);
+  src.close();
+  const db = fresh();
+  importClaudeMem(db, file);
+  importClaudeMem(db, file);
+  const rows = db.prepare('SELECT id, started_at FROM sessions ORDER BY id').all().map((r) => ({ ...r }));
+  assert.deepEqual(rows, [{ id: 'm1', started_at: 1700000050000 }, { id: 'm2', started_at: 1700000900000 }]);
+});
+
+test('migration v5 moves session starts back to their first row', () => {
+  const file = join(process.env.RECALL_HOME, 'v4.db');
+  let db = store.open(file);
+  db.exec(`INSERT INTO sessions (id, project, started_at) VALUES ('s1', 'api', 1800000000000), ('s2', 'api', 1600000000000);
+    INSERT INTO prompts (session_id, project, text, created_at) VALUES ('s1', 'api', 'hi', 1700000000000), ('s2', 'api', 'hi', 1700000000000);
+    PRAGMA user_version = 4;`);
+  db.close();
+  db = store.open(file);
+  const rows = db.prepare('SELECT id, started_at FROM sessions ORDER BY id').all().map((r) => ({ ...r }));
+  assert.deepEqual(rows, [{ id: 's1', started_at: 1700000000000 }, { id: 's2', started_at: 1600000000000 }]);
+  db.close();
+});
+
 test('offline record from a transcript, once', () => {
   const lines = [
     { type: 'user', sessionId: 'tx1', cwd: '/code/site', message: { role: 'user', content: 'make the header sticky' } },
