@@ -15,7 +15,6 @@ use tauri::tray::TrayIconBuilder;
 use tauri::{image::Image, AppHandle, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_notification::NotificationExt;
 
-const VIEWER_URL: &str = "http://localhost:7777";
 const IDLE_MS: i64 = 120_000;
 const POLL: Duration = Duration::from_secs(3);
 
@@ -480,7 +479,7 @@ fn refresh_tray(app: &AppHandle, shared: &Shared) {
 fn on_menu(app: &AppHandle, shared: &Shared, id: &str) {
     match id {
         "open" => open_main(app),
-        "viewer" => open_url(VIEWER_URL),
+        "viewer" => open_url(&core::viewer_url()),
         "settings" => open_window(app, "settings", "settings.html", "Recall settings", 560.0, 380.0),
         "pause" => {
             let mut c = shared.lock().unwrap();
