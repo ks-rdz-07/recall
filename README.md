@@ -2,6 +2,16 @@
 
 <h1 align="center">Recall</h1>
 <p align="center">Persistent memory for Claude Code. Each session picks up where the last one stopped.</p>
+<p align="center">
+  <a href="https://www.npmjs.com/package/@radaz-tech/recall"><img src="https://img.shields.io/npm/v/@radaz-tech/recall?label=npm" alt="npm version"></a>
+  <a href="https://www.npmjs.com/package/@radaz-tech/recall"><img src="https://img.shields.io/npm/dm/@radaz-tech/recall?label=npm%20downloads" alt="npm downloads per month"></a>
+  <a href="https://github.com/ks-rdz-07/recall/releases"><img src="https://img.shields.io/github/downloads/ks-rdz-07/recall/total?label=release%20downloads" alt="GitHub release downloads"></a>
+  <a href="https://hits.sh/github.com/ks-rdz-07/recall/"><img src="https://hits.sh/github.com/ks-rdz-07/recall.svg?label=views" alt="Repository views"></a>
+  <a href="https://github.com/ks-rdz-07/recall/actions/workflows/ci.yml"><img src="https://github.com/ks-rdz-07/recall/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/ks-rdz-07/recall/stargazers"><img src="https://img.shields.io/github/stars/ks-rdz-07/recall" alt="GitHub stars"></a>
+  <img src="https://img.shields.io/node/v/@radaz-tech/recall" alt="Node version">
+  <a href="https://github.com/ks-rdz-07/recall/blob/main/LICENSE"><img src="https://img.shields.io/github/license/ks-rdz-07/recall" alt="License: MIT"></a>
+</p>
 
 ---
 
@@ -125,6 +135,12 @@ npm test            # node:test suite, uses a temp RECALL_HOME
 ## Contributing and security
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately as described in [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+## Contributors
+
+Thanks to everyone who has contributed to Recall.
+
+<a href="https://github.com/ks-rdz-07/recall/graphs/contributors"><img src="https://contrib.rocks/image?repo=ks-rdz-07/recall" alt="Contributors"></a>
 
 ## License
 
