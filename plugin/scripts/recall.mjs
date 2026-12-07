@@ -43,7 +43,7 @@ function compressInBackground(sessionId) {
 }
 
 // ---------- viewer ----------
-export const viewerUrl = (cfg, project) => `http://localhost:${cfg.viewerPort}/project?p=${projectId(project)}`;
+export const viewerUrl = (cfg, project) => `http://localhost:${cfg.viewerPort}/${project ? `project?p=${projectId(project)}` : ''}`;
 
 const portOpen = (port) => new Promise((done) => {
   const s = connect(port, '127.0.0.1');
@@ -219,7 +219,9 @@ export function handleHook(event, input, db = store.open()) {
       if (cfg.viewerDir || cfg.viewerAuto) {
         // The port check (and a first-run download) is async and the hook must stay fast, so a detached child starts the viewer.
         spawn(process.execPath, [SELF, 'viewer', '--ensure'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-        notes.push(`Recall viewer: ${viewerUrl(cfg, project)}`);
+        // The viewer has a page for a project only once it has observations; until then link the overview.
+        const stored = db.prepare('SELECT 1 FROM observations WHERE project = ? LIMIT 1').get(project);
+        notes.push(`Recall viewer: ${viewerUrl(cfg, stored ? project : undefined)}`);
       }
       if (notes.length) out.systemMessage = notes.join('\n');
       return Object.keys(out).length ? JSON.stringify(out) : '';

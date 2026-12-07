@@ -1,6 +1,6 @@
 {
   "name": "@radaz-tech/recall",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Persistent memory for Claude Code. Local SQLite + FTS5, zero runtime dependencies.",
   "type": "module",
   "license": "MIT",

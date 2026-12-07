@@ -5,7 +5,7 @@
   "plugins": [
     {
       "name": "recall",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "source": "./plugin",
       "description": "Persistent memory for Claude Code: each session picks up where the last one stopped."
     }

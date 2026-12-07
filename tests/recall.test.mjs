@@ -139,8 +139,11 @@ test('session start links the project viewer page once the viewer is on', async 
   assert.equal(handleHook('session-start', input, db), '');
   // a folder without a build: the background launcher only logs, the link is still shown
   store.saveSettings({ viewerDir: join(process.env.RECALL_HOME, 'no-viewer') });
-  const out = JSON.parse(handleHook('session-start', input, db));
   const { projectId } = await import('../plugin/scripts/pid.mjs');
+  // no memory yet: the project has no viewer page, so the overview is linked
+  assert.equal(JSON.parse(handleHook('session-start', input, db)).systemMessage, 'Recall viewer: http://localhost:7777/');
+  store.saveObservation(db, 'v0', 'my shop', { type: 'decision', title: 'Use SQLite' });
+  const out = JSON.parse(handleHook('session-start', input, db));
   assert.equal(out.systemMessage, `Recall viewer: http://localhost:7777/project?p=${projectId('my shop')}`);
   assert.match(projectId('my shop'), /^[0-9a-z]{14}$/);
   assert.notEqual(projectId('shop'), projectId('shop2'));

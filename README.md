@@ -98,7 +98,7 @@ The import opens `~/.claude-mem/claude-mem.db` **read-only** and copies observat
 
 ## Viewer
 
-Nothing to set up: the first session after installing downloads the prebuilt viewer for your Recall version (from the GitHub release, about 4 MB) into `~/.recall/viewer/`, then starts it at every session start if it is not running. It listens on `http://localhost:7777` only.
+Nothing to set up: the first session after installing downloads the prebuilt viewer for your Recall version (from the GitHub release, about 3 MB) into `~/.recall/viewer/`, then starts it at every session start if it is not running. It listens on `http://localhost:7777` only.
 
 ```bash
 recall viewer                      # start it now and print this project's page

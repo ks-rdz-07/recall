@@ -8,5 +8,8 @@ const config: NextConfig = {
   serverExternalPackages: ['node:sqlite'],
   // Self-contained server (server.js + only the files it needs) for the prebuilt viewer in each release.
   output: 'standalone',
+  // No next/image in the viewer: leave sharp's platform binaries (~19 MB, Linux-only from CI) out of the bundle.
+  images: { unoptimized: true },
+  outputFileTracingExcludes: { '*': ['node_modules/sharp/**', 'node_modules/@img/**'] },
 };
 export default config;
