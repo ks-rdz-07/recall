@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Desktop app: the tray menu opens the viewer on the `viewerPort` from settings instead of always 7777.
+
 ## 1.2.1 (2026-12-07)
 
 - The session start message links the overview until a project has stored memory, instead of a project page that does not exist yet.
