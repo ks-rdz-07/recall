@@ -12,6 +12,11 @@
   <img src="https://img.shields.io/node/v/@radaz-tech/recall" alt="Node version">
   <a href="https://github.com/ks-rdz-07/recall/blob/main/LICENSE"><img src="https://img.shields.io/github/license/ks-rdz-07/recall" alt="License: MIT"></a>
 </p>
+<div align="center">
+
+[![M8ven Score](https://m8ven.ai/badge/mcp/ks-rdz-07-recall-pqugce?v=64de4b5a683f295df3bce44a4e8cb836)](https://m8ven.ai/mcp/ks-rdz-07-recall-pqugce?s=readme)
+
+</div>
 
 ---
 
